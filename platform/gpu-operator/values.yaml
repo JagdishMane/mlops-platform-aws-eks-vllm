@@ -1,0 +1,57 @@
+# NVIDIA GPU Operator values for EKS managed node groups using the
+# AL2023_x86_64_NVIDIA AMI. Rendered by infra/live/addons via the gpu-operator
+# module. See docs/scheduling-policy.md for the taint/affinity contract.
+
+# The EKS NVIDIA AMI already ships the kernel driver and the NVIDIA container
+# toolkit. Installing them again from the operator would conflict.
+driver:
+  enabled: false
+toolkit:
+  enabled: false
+
+# Kubernetes device plugin: advertises nvidia.com/gpu on GPU nodes.
+devicePlugin:
+  enabled: true
+
+# DCGM Exporter: per-GPU metrics (utilisation, memory, temperature, power,
+# XID errors) on :9400/metrics. Scraped by Prometheus in Phase 5.
+dcgmExporter:
+  enabled: true
+  serviceMonitor:
+    enabled: false          # flipped on by the module once Prometheus CRDs exist
+    interval: 15s
+
+# GPU Feature Discovery labels nodes with nvidia.com/gpu.product,
+# nvidia.com/gpu.memory, etc. Use these for fine-grained affinity.
+gfd:
+  enabled: true
+
+# Multi-Instance GPU is A100/H100 only; nothing to manage on A10G/L4/T4.
+migManager:
+  enabled: false
+
+# Operands run only on GPU nodes and must tolerate the GPU taint.
+daemonsets:
+  tolerations:
+    - key: nvidia.com/gpu
+      operator: Exists
+      effect: NoSchedule
+
+# The operator Deployment itself is control plane: keep it on the CPU pool.
+operator:
+  nodeSelector:
+    platform.mlops/node-role: system
+
+node-feature-discovery:
+  master:
+    nodeSelector:
+      platform.mlops/node-role: system
+  gc:
+    nodeSelector:
+      platform.mlops/node-role: system
+  worker:
+    # NFD workers label every node (CPU and GPU), so they tolerate the taint.
+    tolerations:
+      - key: nvidia.com/gpu
+        operator: Exists
+        effect: NoSchedule

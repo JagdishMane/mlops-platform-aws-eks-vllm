@@ -1,0 +1,9 @@
+# Pin the Envoy data plane to the CPU system pool.
+nodeSelector: {}
+
+gatewayName: platform-gateway
+gatewayClassName: platform-envoy
+
+# AWS Load Balancer Controller annotations for the Envoy Service.
+loadBalancer:
+  scheme: internet-facing   # use "internal" to keep the endpoint private

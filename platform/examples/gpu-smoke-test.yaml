@@ -1,0 +1,38 @@
+# GPU smoke test: proves the taint/toleration/affinity contract and that the
+# GPU Operator advertises nvidia.com/gpu. Run after `make gpu-on`:
+#
+#   kubectl apply -f platform/examples/gpu-smoke-test.yaml
+#   kubectl logs -f job/gpu-smoke-test      # expect nvidia-smi output
+#   kubectl delete -f platform/examples/gpu-smoke-test.yaml
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: gpu-smoke-test
+spec:
+  backoffLimit: 0
+  ttlSecondsAfterFinished: 600
+  template:
+    spec:
+      restartPolicy: Never
+      # 1) Permission to land on GPU nodes.
+      tolerations:
+        - key: nvidia.com/gpu
+          operator: Exists
+          effect: NoSchedule
+      # 2) Requirement to land ONLY on GPU nodes.
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - key: platform.mlops/node-role
+                    operator: In
+                    values: ["gpu"]
+      containers:
+        - name: cuda
+          image: nvcr.io/nvidia/cuda:12.9.1-base-ubuntu24.04
+          command: ["bash", "-c", "nvidia-smi && nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv"]
+          resources:
+            limits:
+              # 3) The device plugin hands out a whole GPU.
+              nvidia.com/gpu: 1

@@ -1,0 +1,66 @@
+# Scheduling demo that also works on the local kind cluster (no real GPU).
+#
+#   cpu-app        -> lands on the system pool (cannot tolerate the GPU taint)
+#   gpu-tolerant   -> tolerates the taint AND requires gpu nodes -> gpu pool
+#   cpu-prefers    -> tolerates the taint but prefers system nodes; shows why
+#                     a toleration alone is not a placement rule
+#
+#   kubectl apply -f platform/examples/scheduling-demo.yaml
+#   kubectl get pods -o wide -l demo=scheduling
+apiVersion: v1
+kind: Pod
+metadata:
+  name: cpu-app
+  labels: { demo: scheduling }
+spec:
+  containers:
+    - name: app
+      image: busybox:1.37
+      command: ["sleep", "3600"]
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: gpu-tolerant
+  labels: { demo: scheduling }
+spec:
+  tolerations:
+    - key: nvidia.com/gpu
+      operator: Exists
+      effect: NoSchedule
+  affinity:
+    nodeAffinity:
+      requiredDuringSchedulingIgnoredDuringExecution:
+        nodeSelectorTerms:
+          - matchExpressions:
+              - key: platform.mlops/node-role
+                operator: In
+                values: ["gpu"]
+  containers:
+    - name: app
+      image: busybox:1.37
+      command: ["sleep", "3600"]
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: cpu-prefers
+  labels: { demo: scheduling }
+spec:
+  tolerations:
+    - key: nvidia.com/gpu
+      operator: Exists
+      effect: NoSchedule
+  affinity:
+    nodeAffinity:
+      preferredDuringSchedulingIgnoredDuringExecution:
+        - weight: 100
+          preference:
+            matchExpressions:
+              - key: platform.mlops/node-role
+                operator: In
+                values: ["system"]
+  containers:
+    - name: app
+      image: busybox:1.37
+      command: ["sleep", "3600"]

@@ -1,0 +1,41 @@
+name: terraform-ci
+
+on:
+  pull_request:
+    paths: ["infra/**", "platform/**", ".github/workflows/terraform-ci.yml"]
+  push:
+    branches: [main]
+    paths: ["infra/**", "platform/**", ".github/workflows/terraform-ci.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  static-checks:
+    # No AWS credentials: fmt, validate and lint only. Plans/applies run from
+    # your machine (ephemeral cloud), so CI never spends money.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: "1.17.3"
+
+      - name: terraform fmt
+        run: terraform fmt -recursive -check -diff infra
+
+      - name: terraform validate
+        run: make validate
+
+      - uses: terraform-linters/setup-tflint@v6
+        with:
+          tflint_version: v0.66.0
+
+      - name: tflint
+        run: make lint
+
+      - uses: azure/setup-helm@v5
+
+      - name: helm lint local charts
+        run: helm lint platform/charts/*

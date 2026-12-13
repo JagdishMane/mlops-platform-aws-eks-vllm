@@ -1,0 +1,25 @@
+# Local practice cluster (no GPUs, no cost). Mirrors the EKS scheduling
+# contract: one untainted "system" worker and one tainted "gpu" worker.
+# Use it to test tolerations/affinity and to prototype KServe + Prometheus
+# with a small CPU model before spending money on cloud GPUs.
+#
+#   make kind-up && kubectl apply -f platform/examples/
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+nodes:
+  - role: control-plane
+  - role: worker
+    labels:
+      platform.mlops/node-role: system
+  - role: worker
+    labels:
+      platform.mlops/node-role: gpu
+      platform.mlops/accelerator: nvidia
+    kubeadmConfigPatches:
+      - |
+        kind: JoinConfiguration
+        nodeRegistration:
+          taints:
+            - key: nvidia.com/gpu
+              value: "true"
+              effect: NoSchedule
