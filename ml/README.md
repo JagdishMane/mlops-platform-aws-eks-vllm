@@ -1,4 +1,4 @@
-# ml/ (Phase 3, days 31–45): training, evaluation and promotion
+# ml/ (Phase 3): training, evaluation and promotion
 
 Planned:
 

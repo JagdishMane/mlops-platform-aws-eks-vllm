@@ -1,4 +1,4 @@
-# serving/ (Phase 4, days 46–60): KServe and vLLM
+# serving/ (Phase 4): KServe and vLLM
 
 Planned:
 

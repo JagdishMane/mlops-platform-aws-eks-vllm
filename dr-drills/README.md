@@ -1,4 +1,4 @@
-# dr-drills/ (Phase 6, days 76–90): chaos, RTO/RPO and write-ups
+# dr-drills/ (Phase 6): chaos, RTO/RPO and write-ups
 
 Planned scenarios, each with a script, a timeline and measured results:
 

@@ -1,4 +1,4 @@
-# Layer 4: data (Phase 2, days 16–30)
+# Layer 4: data (Phase 2)
 
 Planned contents:
 

@@ -1,4 +1,4 @@
-# observability/ (Phase 5, days 61–75): LLM SLOs, drift and alerts
+# observability/ (Phase 5): LLM SLOs, drift and alerts
 
 Planned:
 
