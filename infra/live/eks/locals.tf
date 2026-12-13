@@ -7,6 +7,6 @@ locals {
     Environment = var.environment
     ManagedBy   = "terraform"
     Layer       = "eks"
-    Repo        = "mlops-platform-aws"
+    Repo        = "mlops-platform-aws-eks-vllm"
   }
 }

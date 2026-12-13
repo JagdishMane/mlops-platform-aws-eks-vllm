@@ -7,7 +7,7 @@ locals {
     Environment = var.environment
     ManagedBy   = "terraform"
     Layer       = "addons"
-    Repo        = "mlops-platform-aws"
+    Repo        = "mlops-platform-aws-eks-vllm"
   }
 }
 

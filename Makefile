@@ -1,4 +1,4 @@
-# mlops-platform-aws: ephemeral cloud workflow.
+# mlops-platform-aws-eks-vllm: ephemeral cloud workflow.
 # Run from WSL2, macOS or Linux (needs bash, terraform >= 1.10, aws cli v2, kubectl, helm).
 #
 #   make bootstrap BUDGET_EMAIL=you@example.com   # once: state bucket + budget alerts

@@ -1,4 +1,4 @@
-# mlops-platform-aws
+# mlops-platform-aws-eks-vllm
 
 An end-to-end MLOps and LLM-serving platform on AWS: Terraform-provisioned EKS
 with spot GPU node pools, a data, registry and backup foundation, CI/CD with an
@@ -71,8 +71,8 @@ The platform is **ephemeral by design**: develop on a local kind cluster, run
 ### 3. Clone the repo
 
 ```bash
-git clone https://github.com/JagdishMane/mlops-platform-aws.git
-cd mlops-platform-aws
+git clone https://github.com/JagdishMane/mlops-platform-aws-eks-vllm.git
+cd mlops-platform-aws-eks-vllm
 make help
 ```
 

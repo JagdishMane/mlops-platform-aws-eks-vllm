@@ -13,7 +13,7 @@ reviewers will read in a few minutes.
 
 ## Decision
 
-Use one repository, `mlops-platform-aws`, with a top-level folder per concern
+Use one repository, `mlops-platform-aws-eks-vllm`, with a top-level folder per concern
 (`infra/`, `platform/`, `ml/`, `serving/`, `observability/`, `dr-drills/`,
 `docs/`). Tag a release at the end of each phase (`v0.1.0` … `v0.6.0`).
 
