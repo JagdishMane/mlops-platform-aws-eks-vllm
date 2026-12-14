@@ -5,7 +5,8 @@
 - An AWS account with admin access for the lab, and the AWS CLI v2 signed in
   (`aws sts get-caller-identity` works). Prefer IAM Identity Center or a
   named profile over long-lived keys.
-- Terraform ≥ 1.10, kubectl, helm 3, make, bash. On Windows use WSL2 (Ubuntu).
+- Terraform ≥ 1.10, kubectl, helm 3, make, bash. On Windows use WSL2 (Ubuntu 24.04);
+  see [Prerequisites](../../README.md#prerequisites). Check with `make check-tools`.
 - Spot G and VT vCPU quota ≥ 8 in the region (see `docs/cost.md`).
 
 ## Once
