@@ -33,7 +33,13 @@ help: ## Show this help
 	@awk 'BEGIN {FS = ":.*##"} /^[a-zA-Z0-9_-]+:.*##/ {printf "  \033[36m%-20s\033[0m %s\n", $$1, $$2} /^##@/ {printf "\n\033[1m%s\033[0m\n", substr($$0, 5)}' $(MAKEFILE_LIST)
 
 ##@ One-time setup
-.PHONY: bootstrap check-backend
+.PHONY: check-tools check-tools-all bootstrap check-backend
+check-tools: ## Check workstation tools and versions (WSL2, Docker, terraform, kubectl, ...)
+	./scripts/check-prereqs.sh
+
+check-tools-all: ## Same, plus later-phase tools (velero, psql, mc, k6, Python packages)
+	./scripts/check-prereqs.sh --all
+
 bootstrap: ## Create the S3 state bucket and AWS Budgets alerts (BUDGET_EMAIL=...)
 	cd $(INFRA)/bootstrap && $(TF) init -input=false && \
 	  $(TF) apply -var="region=$(REGION)" -var="budget_alert_email=$(BUDGET_EMAIL)"

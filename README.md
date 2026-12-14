@@ -52,13 +52,211 @@ The platform is **ephemeral by design**: develop on a local kind cluster, run
 | 5. Observability | kube-prometheus-stack, vLLM and DCGM scraping, Grafana dashboard for TTFT, inter-token latency, queue time and KV cache usage, drift job, burn-rate alerts |
 | 6. DR drill | GPU node failure and corrupted vector DB scenarios, restore from Velero and database backups, measured RTO and RPO, write-ups |
 
+## Prerequisites
+
+Everything runs from a bash shell. On Windows that shell is **Ubuntu 24.04 on
+WSL2**, with Docker Desktop providing the container engine for kind. macOS and
+Linux users can skip to [Tools inside Ubuntu](#tools-inside-ubuntu) and use
+their own package manager.
+
+### Workstation
+
+| Item | Requirement |
+|---|---|
+| Windows | Windows 10 22H2 (build 19045) or Windows 11 23H2 (build 22631) or later, 64-bit |
+| CPU | 64-bit with SLAT; virtualization (Intel VT-x / AMD-V) enabled in BIOS/UEFI. Task Manager > Performance > CPU shows "Virtualization: Enabled" |
+| Memory | 16 GB recommended (8 GB is Docker Desktop's minimum, but the 3-node kind cluster plus a browser will page) |
+| Disk | About 40 GB free on the drive that holds the WSL2 virtual disk |
+| WSL | WSL 2.1.5 or later (`wsl --version`) |
+| Linux distro | Ubuntu 24.04 LTS |
+| Container engine | Docker Desktop, WSL2 backend, integration enabled for Ubuntu-24.04 |
+
+### 1. Install WSL2 and Ubuntu
+
+In PowerShell **as Administrator**:
+
+```powershell
+wsl --install -d Ubuntu-24.04
+wsl --update
+wsl --set-default-version 2
+```
+
+Reboot if asked, then open **Ubuntu 24.04** from the Start menu and create your
+Linux user. Check it from PowerShell:
+
+```powershell
+wsl -l -v          # Ubuntu-24.04   Running   2
+```
+
+Give WSL2 enough memory for kind. Create `%UserProfile%\.wslconfig`:
+
+```ini
+[wsl2]
+memory=8GB
+processors=4
+swap=4GB
+```
+
+8 GB suits a 16 GB laptop; 6 GB is the practical floor for the kind cluster,
+and 12–16 GB is better on a 32 GB machine.
+
+Apply it with `wsl --shutdown` and reopen Ubuntu. With the WSL2 backend,
+Docker Desktop takes its CPU and memory from these WSL limits, not from its
+own settings page.
+
+### 2. Install Docker Desktop (runs kind)
+
+1. Install [Docker Desktop for Windows](https://docs.docker.com/desktop/setup/install/windows-install/)
+   and choose **Use WSL 2 instead of Hyper-V** during setup.
+2. Settings > General: **Use the WSL 2 based engine** is on.
+3. Settings > Resources > WSL integration: turn on **Ubuntu-24.04**, then
+   Apply & restart.
+4. In Ubuntu, check that the engine answers:
+
+   ```bash
+   docker version                  # shows both Client and Server
+   docker run --rm hello-world
+   ```
+
+Do not install a second Docker engine (`docker.io` or `docker-ce`) inside
+Ubuntu; the Docker Desktop integration provides the `docker` command there.
+Docker Desktop is free for personal use, education and small businesses;
+larger companies need a paid subscription.
+
+### 3. Tools inside Ubuntu
+
+Run these in the Ubuntu shell, not in PowerShell.
+
+**Base packages** (make, unzip, curl, jq, git, Python 3.12 with pip and venv,
+PostgreSQL 16 client):
+
+```bash
+sudo apt update && sudo apt upgrade -y
+sudo apt install -y make unzip curl jq git ca-certificates gnupg lsb-release \
+  python3 python3-pip python3-venv postgresql-client
+```
+
+**AWS CLI v2:**
+
+```bash
+curl -fsSL "https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip" -o /tmp/awscliv2.zip
+unzip -q /tmp/awscliv2.zip -d /tmp && sudo /tmp/aws/install --update
+aws --version                   # aws-cli/2.x
+```
+
+**Terraform ≥ 1.10** (needed for S3 native state locking), from the HashiCorp apt repo:
+
+```bash
+curl -fsSL https://apt.releases.hashicorp.com/gpg | sudo gpg --dearmor -o /usr/share/keyrings/hashicorp.gpg
+echo "deb [signed-by=/usr/share/keyrings/hashicorp.gpg] https://apt.releases.hashicorp.com $(lsb_release -cs) main" \
+  | sudo tee /etc/apt/sources.list.d/hashicorp.list
+sudo apt update && sudo apt install -y terraform
+terraform version
+```
+
+**kubectl 1.35** (matches EKS 1.35; kubectl supports one minor version either side):
+
+```bash
+curl -fsSL https://pkgs.k8s.io/core:/stable:/v1.35/deb/Release.key | sudo gpg --dearmor -o /usr/share/keyrings/kubernetes.gpg
+echo "deb [signed-by=/usr/share/keyrings/kubernetes.gpg] https://pkgs.k8s.io/core:/stable:/v1.35/deb/ /" \
+  | sudo tee /etc/apt/sources.list.d/kubernetes.list
+sudo apt update && sudo apt install -y kubectl
+kubectl version --client
+```
+
+**Helm 3:**
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3 | bash
+helm version
+```
+
+**kind:**
+
+```bash
+curl -fsSLo /tmp/kind https://github.com/kubernetes-sigs/kind/releases/latest/download/kind-linux-amd64
+sudo install -m 0755 /tmp/kind /usr/local/bin/kind
+kind version
+```
+
+**Optional:** eksctl (quick EKS inspection), k9s (cluster TUI) and tflint (`make lint`):
+
+```bash
+curl -fsSL https://github.com/eksctl-io/eksctl/releases/latest/download/eksctl_Linux_amd64.tar.gz | sudo tar -xz -C /usr/local/bin eksctl
+curl -fsSL https://github.com/derailed/k9s/releases/latest/download/k9s_Linux_amd64.tar.gz | sudo tar -xz -C /usr/local/bin k9s
+curl -fsSL https://raw.githubusercontent.com/terraform-linters/tflint/master/install_linux.sh | bash
+```
+
+### 4. Tools for later phases
+
+Install these when you reach the phase that uses them.
+
+| Tool | Used in | Install |
+|---|---|---|
+| Velero CLI | Phase 2 backups, Phase 6 restores | see below |
+| psql (PostgreSQL 16 client) | Phase 2 pgvector, Phase 6 restore checks | `postgresql-client` from the base packages |
+| mc (MinIO client) | Phase 2 artifact storage | see below |
+| Python 3.11+ with mlflow, scikit-learn, fairlearn | Phase 3 training, evaluation and ethics gate | project virtualenv, see below |
+| k6 | Phase 4 load tests, Phase 5 SLO checks | see below |
+
+```bash
+# Velero CLI (latest release)
+VELERO_VERSION=$(curl -fsSL https://api.github.com/repos/vmware-tanzu/velero/releases/latest | jq -r .tag_name)
+curl -fsSL "https://github.com/vmware-tanzu/velero/releases/download/${VELERO_VERSION}/velero-${VELERO_VERSION}-linux-amd64.tar.gz" \
+  | sudo tar -xz -C /usr/local/bin --strip-components=1 "velero-${VELERO_VERSION}-linux-amd64/velero"
+
+# MinIO client
+curl -fsSLo /tmp/mc https://dl.min.io/aistor/mc/release/linux-amd64/mc
+sudo install -m 0755 /tmp/mc /usr/local/bin/mc
+
+# k6 (Grafana apt repo)
+sudo gpg --no-default-keyring --keyring /usr/share/keyrings/k6-archive-keyring.gpg \
+  --keyserver hkp://keyserver.ubuntu.com:80 --recv-keys C5AD17C747E3415A3642D57D77C6C491D6AC1D69
+echo "deb [signed-by=/usr/share/keyrings/k6-archive-keyring.gpg] https://dl.k6.io/deb stable main" \
+  | sudo tee /etc/apt/sources.list.d/k6.list
+sudo apt update && sudo apt install -y k6
+
+# Python packages, in a virtualenv at the repo root (Ubuntu 24.04 ships Python 3.12)
+python3 -m venv .venv && source .venv/bin/activate
+pip install --upgrade pip
+pip install mlflow scikit-learn fairlearn
+```
+
+### 5. Where to keep the repo, and line endings
+
+- Clone into the Linux file system, for example `~/src`, **not** under
+  `/mnt/c` or `/mnt/d`. Files on Windows drives are slow from WSL2 (Terraform
+  and Helm read thousands of files), lose their execute bit, and can trip
+  inotify-based tools. Open the folder from Windows at
+  `\\wsl$\Ubuntu-24.04\home\<you>\src` or with `code .` from Ubuntu
+  (VS Code + WSL extension).
+- Keep LF line endings so bash scripts and the Makefile run:
+
+  ```bash
+  git config --global core.autocrlf input
+  git config --global core.eol lf
+  ```
+
+  Set this before cloning. If you edit from Windows, use an editor that keeps
+  LF (VS Code does by default for files that already use it).
+
+### 6. Verify
+
+From the repo root:
+
+```bash
+make check-tools          # required tools, versions, Docker engine, WSL location, autocrlf
+make check-tools-all      # also velero, psql, mc, k6 and the .venv Python packages
+```
+
+Every line should read `OK`. `SKIP` lines are optional tools. Fix any `FAIL`
+before running `make bootstrap`.
+
 ## How to run it, step by step
 
 ### 1. Install the tools
 
-- AWS CLI v2, Terraform ≥ 1.10, kubectl, Helm 3, make and bash
-- Optional for local work: Docker and kind
-- On Windows, run everything from WSL2 (Ubuntu)
+Follow [Prerequisites](#prerequisites), then check with `make check-tools`.
 
 ### 2. Prepare the AWS account
 
@@ -71,8 +269,10 @@ The platform is **ephemeral by design**: develop on a local kind cluster, run
 ### 3. Clone the repo
 
 ```bash
+mkdir -p ~/src && cd ~/src        # Linux file system, not /mnt/c or /mnt/d
 git clone https://github.com/JagdishMane/mlops-platform-aws-eks-vllm.git
 cd mlops-platform-aws-eks-vllm
+make check-tools
 make help
 ```
 
@@ -142,6 +342,7 @@ Troubleshooting and post-deploy checks are in
 
 | Target | What it does |
 |---|---|
+| `make check-tools` / `check-tools-all` | Check workstation tools and versions |
 | `make bootstrap BUDGET_EMAIL=...` | Create the state bucket and budget alerts |
 | `make up` / `make down` | Create or destroy all layers in order |
 | `make down-keep-network` | Destroy addons and EKS, keep the VPC |
@@ -171,7 +372,7 @@ observability/        Phase 5: dashboards, alerts, drift
 dr-drills/            Phase 6: failure scenarios, restores, RTO/RPO results
 docs/                 ADRs, architecture, scheduling policy, cost, runbooks, posts
 local/kind/           local kind cluster that mirrors the node pools
-scripts/              GPU scaling, leftover-resource check
+scripts/              GPU scaling, leftover-resource check, prerequisite check
 ```
 
 ## Design decisions
