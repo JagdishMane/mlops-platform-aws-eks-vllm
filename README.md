@@ -88,6 +88,17 @@ Linux user. Check it from PowerShell:
 wsl -l -v          # Ubuntu-24.04   Running   2
 ```
 
+Docker Desktop adds its own `docker-desktop` distro, and it can become the
+default, so a plain `wsl` opens the wrong shell. Make Ubuntu the default, or
+name it each time:
+
+```powershell
+wsl --set-default Ubuntu-24.04     # make Ubuntu the default for "wsl"
+wsl -d Ubuntu-24.04                # or open Ubuntu explicitly
+```
+
+Every Linux command in this README runs in that Ubuntu shell.
+
 Give WSL2 enough memory for kind. Create `%UserProfile%\.wslconfig`:
 
 ```ini
@@ -138,11 +149,21 @@ sudo apt install -y make unzip curl jq git ca-certificates gnupg lsb-release \
 
 **AWS CLI v2:**
 
+Run these in the Ubuntu shell, from your home folder (`cd ~`). `unzip` comes
+with the base packages above; if it is missing, run `sudo apt install -y unzip` first.
+
 ```bash
-curl -fsSL "https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip" -o /tmp/awscliv2.zip
-unzip -q /tmp/awscliv2.zip -d /tmp && sudo /tmp/aws/install --update
-aws --version                   # aws-cli/2.x
+cd ~
+curl "https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip" -o "awscliv2.zip"
+unzip -q awscliv2.zip
+sudo ./aws/install
+aws --version                   # aws-cli/2.x.x Python/3.x Linux/... exe/x86_64.ubuntu.24
+rm -rf awscliv2.zip aws         # clean up the installer
 ```
+
+To upgrade later, download and unzip again, then run
+`sudo ./aws/install --update`. If `aws --version` shows `aws-cli/1.x`, remove
+the old one with `sudo apt remove awscli` and open a new shell.
 
 **Terraform ≥ 1.10** (needed for S3 native state locking), from the HashiCorp apt repo:
 
